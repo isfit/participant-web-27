@@ -13,7 +13,11 @@ interface IApplication extends Document {
     studyField: string;
     university: string;
     universityWebsite?: string;
-    how: string; 
+    how: string;
+    // Legacy field: raw certificate bytes embedded in Mongo. No longer
+    // written on new submissions (the file lives in Blob Storage instead,
+    // see studentCertificateUrl) but kept for older documents that
+    // predate the migration to Blob Storage, and for scripts/migrateCertificates.ts.
     studentCertificate?: Buffer;
     studentCertificateUrl?: string;
     isEnglishSpeaker: boolean;
@@ -51,7 +55,7 @@ const ApplicationSchema: Schema = new Schema({
     university: { type: String, required: true },
     universityWebsite: { type: String },
     how: {type: String, required: true},
-    studentCertificate: { type: Buffer, required: true },
+    studentCertificate: { type: Buffer },
     studentCertificateUrl: { type: String },
     isEnglishSpeaker: { type: Boolean, required: true },
     applyingAs: { type: String, required: true },

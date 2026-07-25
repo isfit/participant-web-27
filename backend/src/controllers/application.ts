@@ -66,10 +66,8 @@ const submitApplication = async (
             const blobName = `certificate_${email}.pdf`;
             const blockBlobClient =
                 containerClient.getBlockBlobClient(blobName);
-            const exists = await blockBlobClient.exists();
-            if (exists) {
-                await blockBlobClient.delete();
-            }
+            // upload() overwrites an existing blob by default, so no need
+            // to check existence / delete first.
             await blockBlobClient.upload(
                 studentCertificate,
                 studentCertificate.length
@@ -96,7 +94,6 @@ const submitApplication = async (
             university,
             universityWebsite,
             how,
-            studentCertificate,
             studentCertificateUrl,
             isEnglishSpeaker,
             applyingAs,
@@ -167,7 +164,6 @@ const getApplications = async (
             {
                 $replaceRoot: { newRoot: "$doc" }, // Replace root to include only the original document
             },
-            { $project: { studentCertificate: 0 } }, // Exclude `studentCertificate` from the response
         ]);
 
         res.status(200).json(applications);
@@ -185,11 +181,46 @@ const downloadCertificate = async (
         const { id } = req.params;
         const application = await Application.findById(id);
 
-        if (!application || !application.studentCertificate) {
+        if (!application) {
             return res.status(404).json({ message: "File not found" });
         }
 
         const fileName = `certificate_${application.fullName.replace(/\s/g, "_").replace(/[^\x00-\x7F]/g, "")}.pdf`;
+
+        // Preferred path: the file lives in Blob Storage.
+        const AZURE_STORAGE_CONNECTION_STRING =
+            process.env.AZURE_STORAGE_CONNECTION_STRING;
+        if (AZURE_STORAGE_CONNECTION_STRING) {
+            const blobServiceClient = BlobServiceClient.fromConnectionString(
+                AZURE_STORAGE_CONNECTION_STRING
+            );
+            const containerClient = blobServiceClient.getContainerClient(
+                "studentcertificates"
+            );
+            const blockBlobClient = containerClient.getBlockBlobClient(
+                `certificate_${application.email}.pdf`
+            );
+
+            if (await blockBlobClient.exists()) {
+                res.setHeader(
+                    "Content-Disposition",
+                    `attachment; filename="${fileName}"`
+                );
+                res.setHeader("Content-Type", "application/pdf");
+
+                const downloadResponse = await blockBlobClient.download();
+                if (downloadResponse.readableStreamBody) {
+                    downloadResponse.readableStreamBody.pipe(res);
+                    return;
+                }
+            }
+        }
+
+        // Fallback for older applications submitted before certificates
+        // were uploaded to Blob Storage.
+        if (!application.studentCertificate) {
+            return res.status(404).json({ message: "File not found" });
+        }
 
         res.setHeader(
             "Content-Disposition",
