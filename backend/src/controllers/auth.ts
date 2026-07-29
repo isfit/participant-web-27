@@ -86,11 +86,11 @@ const login = async (req: Request, res: Response, next: NextFunction) => {
 
 const refresh = async (req: Request, res: Response, next: NextFunction) => {
     const cookies = req.cookies;
-    if (!cookies.token) {
+    if (!cookies.jwt) {
         return res.status(401).json({ message: "Unauthenticated" });
     }
 
-    const refreshToken = cookies.token;
+    const refreshToken = cookies.jwt;
 
     try {
         const decoded = jwt.verify(

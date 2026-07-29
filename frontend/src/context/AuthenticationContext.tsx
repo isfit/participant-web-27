@@ -1,4 +1,4 @@
-import { AuthTokens, AuthContextType, User } from '../types/types';
+import { AuthContextType, User } from '../types/types';
 import React, { createContext, useState, useEffect, ReactNode } from 'react';
 import { jwtDecode } from 'jwt-decode';
 import axios from 'axios';
@@ -8,7 +8,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const api_url: string = import.meta.env.VITE_API_URL;
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [authTokens, setAuthTokens] = useState<AuthTokens | null>(() => {
+  const [authTokens, setAuthTokens] = useState<string | null>(() => {
     const token = localStorage.getItem('authTokens');
     return token ? JSON.parse(token) : null;
   });
@@ -34,7 +34,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
     try {
       const response = await axios.request(config);
-      document.cookie = `token=${response.data.token}`;
       setAuthTokens(response.data.token);
       setUser(jwtDecode<User>(response.data.token));
       localStorage.setItem('authTokens', JSON.stringify(response.data.token));
@@ -60,16 +59,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return axios
       .request(config)
       .then((response) => {
-        const tokens = response.data;
-        setAuthTokens(tokens);
-        localStorage.setItem('authTokens', JSON.stringify(tokens.token));
+        const newToken = response.data.token;
+        setAuthTokens(newToken);
+        localStorage.setItem('authTokens', JSON.stringify(newToken));
       })
       .catch(() => {});
   };
 
   useEffect(() => {
-    if (authTokens && authTokens.accessToken) {
-      const decodedToken = jwtDecode<{ exp: number }>(authTokens.accessToken);
+    if (authTokens) {
+      const decodedToken = jwtDecode<{ exp: number }>(authTokens);
       if (decodedToken.exp * 1000 < Date.now()) {
         refreshTokens();
       }

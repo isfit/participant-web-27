@@ -11,16 +11,11 @@ export interface User {
   createdAt: string;
 }
 
-export interface AuthTokens {
-  accessToken: string;
-  refreshToken: string;
-}
-
 export interface AuthContextType {
   user: User | null;
   login: (email: string, password: string) => Promise<boolean>;
   logout: () => void;
-  authTokens: AuthTokens | null;
+  authTokens: string | null;
 }
 
 export interface IApplicationForm {
