@@ -293,8 +293,33 @@ const ApplicationForm: React.FC = () => {
     }
   };
 
+  const validateAllSteps = () => {
+    const allSteps = [
+      personalDetails,
+      themeSection,
+      financialSupportSection,
+      consentSection,
+      summarySection,
+    ];
+
+    for (let i = 0; i < allSteps.length; i++) {
+      const stepErrors = allSteps[i]
+        .filter((field) => field.required && !isFieldFilled(field.name))
+        .map((field) => field.label);
+
+      if (stepErrors.length > 0) {
+        setCurrentStep(i);
+        setToastTitle('Missing Required Fields');
+        setToastMessage(stepErrors);
+        setToastOpen(true);
+        return false;
+      }
+    }
+    return true;
+  };
+
   const handleSubmit = async () => {
-    if (!validateStep()) {
+    if (!validateAllSteps()) {
       return;
     }
 
@@ -314,8 +339,16 @@ const ApplicationForm: React.FC = () => {
         setSubmitted(true);
         localStorage.removeItem('applicationForm');
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error submitting application:', error);
+      const messages = error.response?.data?.errors?.length
+        ? error.response.data.errors.map((e: { msg: string }) => e.msg)
+        : [
+            'Something went wrong while submitting your application. Please try again.',
+          ];
+      setToastTitle('Submission Failed');
+      setToastMessage(messages);
+      setToastOpen(true);
     }
   };
 

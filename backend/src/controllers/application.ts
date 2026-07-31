@@ -125,7 +125,18 @@ const submitApplication = async (
             message: "Application submitted successfully",
             application: newApplication,
         });
-    } catch (error) {
+    } catch (error: any) {
+        if (error.name === "ValidationError") {
+            const errors = Object.values(error.errors).map((e: any) => ({
+                msg: e.message,
+            }));
+            return res.status(400).json({ errors });
+        }
+        if (error.code === 11000) {
+            return res.status(400).json({
+                errors: [{ msg: "An application with these details already exists" }],
+            });
+        }
         next(error);
     }
 };
