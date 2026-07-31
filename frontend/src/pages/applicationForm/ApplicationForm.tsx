@@ -341,11 +341,22 @@ const ApplicationForm: React.FC = () => {
       }
     } catch (error: any) {
       console.error('Error submitting application:', error);
-      const messages = error.response?.data?.errors?.length
-        ? error.response.data.errors.map((e: { msg: string }) => e.msg)
-        : [
-            'Something went wrong while submitting your application. Please try again.',
-          ];
+      let messages: string[];
+      if (error.response?.status === 401) {
+        messages = [
+          'Your session has expired. Please log in again, then resubmit your application.',
+        ];
+      } else if (error.response?.data?.errors?.length) {
+        messages = error.response.data.errors.map(
+          (e: { msg: string }) => e.msg,
+        );
+      } else if (error.response?.data?.message) {
+        messages = [error.response.data.message];
+      } else {
+        messages = [
+          'Something went wrong while submitting your application. Please try again.',
+        ];
+      }
       setToastTitle('Submission Failed');
       setToastMessage(messages);
       setToastOpen(true);
