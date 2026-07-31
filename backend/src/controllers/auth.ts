@@ -38,7 +38,12 @@ const register = [
             });
             await user.save();
             res.status(201).json({ message: "User created" });
-        } catch (error) {
+        } catch (error: any) {
+            if (error.code === 11000) {
+                return res.status(400).json({
+                    errors: [{ msg: "An account with this email already exists" }],
+                });
+            }
             next(error);
         }
     },

@@ -57,10 +57,11 @@ setInterval(() => {
   console.log("Server health check. Server is running on port:" + PORT);
 }, 60000);
 
-app.use((err: any, _req: Request, res: Response, next: Function) => {
+app.use((err: any, _req: Request, res: Response, _next: Function) => {
   if (err.code && err.code === 11000) {
     console.error("Duplicate key error:", err.message);
-    return res.status(400).json({ error: "Duplicate key error", message: err.message });
+    return res.status(400).json({ errors: [{ msg: "A record with this value already exists" }] });
   }
-  next(err);
+  console.error("Unhandled error:", err);
+  res.status(500).json({ errors: [{ msg: "Internal server error" }] });
 });
