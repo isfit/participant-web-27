@@ -94,10 +94,18 @@ const HomePage: React.FC = () => {
             gather to engage, learn, and inspire one another as we discuss the
             state of our world and this fragile present.
           </p>
-          {/* <p>
-            If you are having trouble applying through this website, you can
-            alternatively apply through this <a href="https://forms.gle/DFatZ3yqWkdDsuYt6" className={styles.footerEmailLink} target='_blank'>Google Form</a>!
-          </p> */}
+          <p>
+            If you're expecting issues in applying, use our{' '}
+            <a
+              href="https://docs.google.com/forms/d/e/1FAIpQLSfma6VXp_kW0IKtFipi9MY1oKJbLs9Noql6Ni2urC0Bb5faXw/viewform"
+              className={styles.footerEmailLink}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Google Form
+            </a>{' '}
+            instead.
+          </p>
         </div>
       </div>
 
