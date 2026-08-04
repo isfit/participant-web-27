@@ -70,9 +70,6 @@ const HomePage: React.FC = () => {
       <div className={styles.centerContainer}>
         <img src={'images/isfit_log.png'} alt="Logo" className={styles.logo} />
         <br />
-        <Link to="/applicationForm">
-          <Button className={styles.applyButton}>Apply now!</Button>
-        </Link>
         <div className={styles.container}>
           <h1 className={styles.homePageHeader}>
             Welcome to the ISFiT 2027 Participant Web!
