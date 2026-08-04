@@ -147,7 +147,7 @@ const getApplications = async (
     next: NextFunction
 ) => {
     try {
-        const { startDate, endDate } = req.query;
+        const { startDate, endDate, page, limit } = req.query;
 
         const dateFilter: any = {};
         if (startDate) {
@@ -162,8 +162,13 @@ const getApplications = async (
         const matchStage =
             startDate || endDate ? { createdAt: dateFilter } : {};
 
-        // Aggregation pipeline to group by fullName, email, and phoneNumber
-        const applications = await Application.aggregate([
+        const pageNum = Math.max(parseInt(page as string, 10) || 1, 1);
+        const limitNum = Math.max(parseInt(limit as string, 10) || 100, 1);
+        const skip = (pageNum - 1) * limitNum;
+
+        // Aggregation pipeline to group by fullName, email, and phoneNumber,
+        // then paginate the deduplicated results and count the total in the same pass
+        const [result] = await Application.aggregate([
             { $match: matchStage },
             {
                 $group: {
@@ -179,9 +184,19 @@ const getApplications = async (
                 $replaceRoot: { newRoot: "$doc" }, // Replace root to include only the original document
             },
             { $project: { studentCertificate: 0 } }, // Exclude `studentCertificate` from the response
+            { $sort: { createdAt: -1 } },
+            {
+                $facet: {
+                    applications: [{ $skip: skip }, { $limit: limitNum }],
+                    totalCount: [{ $count: "count" }],
+                },
+            },
         ]);
 
-        res.status(200).json(applications);
+        res.status(200).json({
+            applications: result.applications,
+            count: result.totalCount[0]?.count ?? 0,
+        });
     } catch (error) {
         next(error);
     }

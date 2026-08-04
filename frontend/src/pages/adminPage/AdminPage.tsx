@@ -12,6 +12,7 @@ import axiosInstance from '../../api/axios';
 import { generateResetLink } from '../../api/auth';
 
 const api_url: string = import.meta.env.VITE_API_URL;
+const PAGE_SIZE = 100;
 
 const AdminPage: React.FC = () => {
   const [applications, setApplications] = useState<IApplicationForm[]>([]);
@@ -21,6 +22,8 @@ const AdminPage: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const [numOfApplciation, setNumOfApplication] = useState(0);
+  const [page, setPage] = useState(1);
+  const [isExporting, setIsExporting] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
   const [resetLink, setResetLink] = useState<string | undefined>();
   const [resetError, setResetError] = useState<string | undefined>();
@@ -68,7 +71,10 @@ const AdminPage: React.FC = () => {
 
   const token = JSON.parse(localStorage.getItem('authTokens') || '');
 
-  const fetchApplications = async (): Promise<IApplicationForm[]> => {
+  const fetchApplications = async (
+    pageNum: number,
+    limit: number,
+  ): Promise<{ applications: IApplicationForm[]; count: number }> => {
     try {
       const response = await axiosInstance.get(
         `${api_url}/api/application/applications`,
@@ -79,6 +85,8 @@ const AdminPage: React.FC = () => {
           params: {
             startDate,
             endDate,
+            page: pageNum,
+            limit,
           },
         },
       );
@@ -86,30 +94,36 @@ const AdminPage: React.FC = () => {
       return response.data;
     } catch (error) {
       console.error('Error fetching applications:', error);
-      return [];
+      return { applications: [], count: 0 };
     }
   };
 
   useEffect(() => {
     const getApplications = async () => {
-      const data = await fetchApplications();
-
-      // Deduplicate applications by _id
-      const uniqueApplications = Array.from(
-        new Set(data.map((app) => app._id)),
-      ).map((id) => data.find((app) => app._id === id)) as IApplicationForm[];
-
-      setApplications(uniqueApplications);
-      setNumOfApplication(uniqueApplications.length);
+      const { applications: data, count } = await fetchApplications(
+        page,
+        PAGE_SIZE,
+      );
+      setApplications(data);
+      setNumOfApplication(count);
     };
     getApplications();
-  }, [startDate, endDate]);
+  }, [startDate, endDate, page]);
+
+  const totalPages = Math.max(Math.ceil(numOfApplciation / PAGE_SIZE), 1);
 
   const escapeCSV = (text: string) => {
     if (text == null) return 'N/A';
     return `"${text.replace(/"/g, '""')}"`;
   };
-  const exportToCSV = () => {
+  const exportToCSV = async () => {
+    setIsExporting(true);
+    const { applications: allApplications } = await fetchApplications(
+      1,
+      Math.max(numOfApplciation, 1),
+    );
+    setIsExporting(false);
+
     const csvRows = [
       [
         'Full Name',
@@ -147,7 +161,7 @@ const AdminPage: React.FC = () => {
         'Consent Media',
         'Application Date (DD/MM/YYYY)',
       ],
-      ...applications.map((app) => {
+      ...allApplications.map((app) => {
         return [
           escapeCSV(app.fullName),
           escapeCSV(app.email),
@@ -314,7 +328,10 @@ const AdminPage: React.FC = () => {
             <input
               type="date"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                setPage(1);
+              }}
             />
           </label>
           <label>
@@ -322,11 +339,16 @@ const AdminPage: React.FC = () => {
             <input
               type="date"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                setPage(1);
+              }}
             />
           </label>
         </div>
-        <button onClick={exportToCSV}>Export to CSV</button>
+        <button onClick={exportToCSV} disabled={isExporting}>
+          {isExporting ? 'Exporting...' : 'Export to CSV'}
+        </button>
         <h2>Applicants - ({numOfApplciation})</h2>
         <div className={styles.tableContainer}>
           <table>
@@ -441,6 +463,23 @@ const AdminPage: React.FC = () => {
               ))}
             </tbody>
           </table>
+        </div>
+        <div className={styles.paginationContainer}>
+          <button
+            onClick={() => setPage((p) => Math.max(p - 1, 1))}
+            disabled={page <= 1}
+          >
+            Previous
+          </button>
+          <span>
+            Page {page} of {totalPages}
+          </span>
+          <button
+            onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
+            disabled={page >= totalPages}
+          >
+            Next
+          </button>
         </div>
       </div>
     </div>
