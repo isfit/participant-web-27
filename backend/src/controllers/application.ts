@@ -170,6 +170,9 @@ const getApplications = async (
         // then paginate the deduplicated results and count the total in the same pass
         const [result] = await Application.aggregate([
             { $match: matchStage },
+            // Drop `studentCertificate` (a raw file Buffer) before $group so its
+            // bytes aren't copied through $first: "$$ROOT" for every document
+            { $project: { studentCertificate: 0 } },
             {
                 $group: {
                     _id: {
@@ -183,7 +186,6 @@ const getApplications = async (
             {
                 $replaceRoot: { newRoot: "$doc" }, // Replace root to include only the original document
             },
-            { $project: { studentCertificate: 0 } }, // Exclude `studentCertificate` from the response
             { $sort: { createdAt: -1 } },
             {
                 $facet: {
