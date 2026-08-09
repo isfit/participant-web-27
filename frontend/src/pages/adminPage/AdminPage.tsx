@@ -112,111 +112,33 @@ const AdminPage: React.FC = () => {
 
   const totalPages = Math.max(Math.ceil(numOfApplciation / PAGE_SIZE), 1);
 
-  const escapeCSV = (text: string) => {
-    if (text == null) return 'N/A';
-    return `"${text.replace(/"/g, '""')}"`;
-  };
   const exportToCSV = async () => {
     setIsExporting(true);
-    const { applications: allApplications } = await fetchApplications(
-      1,
-      Math.max(numOfApplciation, 1),
-    );
-    setIsExporting(false);
+    try {
+      const response = await axiosInstance.get(
+        `${api_url}/api/application/applications/export`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          params: { startDate, endDate },
+          responseType: 'blob',
+        },
+      );
 
-    const csvRows = [
-      [
-        'Full Name',
-        'Email',
-        'Phone number',
-        'Date of Birth (DD/MM/YYYY)',
-        'Gender',
-        'Nationality',
-        'Continent',
-        'Country of Residence',
-        'Is Student',
-        'Study Field',
-        'University',
-        'Student Certificate',
-        'University Website',
-        'Heard of ISFiT via',
-        'Is English Speaker',
-        'Applying As',
-        'Theme Changing Winds Thoughts',
-        'Country Changing Winds',
-        'Contribution',
-        'Financial Support Reason',
-        'Full or partial funding',
-        'Dependents',
-        'Family Income',
-        'Can Participate',
-        'Traveling to Trondheim from',
-        'Other funding info',
-        'Consent Visa',
-        'Consent Flight',
-        'Consent Norwegian law',
-        'Consent Return',
-        'Consent Personal Details',
-        'Consent Attendance',
-        'Consent Media',
-        'Application Date (DD/MM/YYYY)',
-      ],
-      ...allApplications.map((app) => {
-        return [
-          escapeCSV(app.fullName),
-          escapeCSV(app.email),
-          escapeCSV(app.phoneNumber),
-          app.dateOfBirth
-            ? new Date(app.dateOfBirth).toLocaleDateString('en-GB')
-            : 'N/A',
-          escapeCSV(app.gender),
-          escapeCSV(app.nationality),
-          escapeCSV(app.continent),
-          escapeCSV(app.residenceCountry),
-          app.isStudent ? 'Yes' : 'No',
-          escapeCSV(app.studyField),
-          escapeCSV(app.university),
-          app.studentCertificateUrl
-            ? escapeCSV(app.studentCertificateUrl)
-            : 'N/A', // Commented out for now
-          app.universityWebsite ? escapeCSV(app.universityWebsite) : 'N/A', // Commented out for now
-          app.how ? escapeCSV(app.how) : 'N/A',
-          app.isEnglishSpeaker ? 'Yes' : 'No',
-          escapeCSV(app.applyingAs),
-          escapeCSV(app.themeCWThoughts),
-          escapeCSV(app.countryCW),
-          escapeCSV(app.contribution),
-          escapeCSV(app.financialSupportReason),
-          escapeCSV(app.fullOrPartialFunding),
-          app.dependents != null ? escapeCSV(app.dependents.toString()) : 'N/A',
-          escapeCSV(app.familyIncome),
-          escapeCSV(app.canParticipate),
-          escapeCSV(app.countryTravelingFrom),
-          escapeCSV(app.otherFundingInfo),
-          escapeCSV(app.consentVisa),
-          app.consentFlight ? 'Yes' : 'No',
-          app.consentNorwegianLaw ? 'Yes' : 'No',
-          app.consentReturn ? 'Yes' : 'No',
-          app.consentPersonalDetails ? 'Yes' : 'No',
-          app.consentAttendance ? 'Yes' : 'No',
-          escapeCSV(app.consentMedia),
-          app.createdAt
-            ? new Date(app.createdAt).toLocaleDateString('en-GB')
-            : 'N/A',
-        ];
-      }),
-    ];
-    const csvContent = csvRows.map((e) => e.join(',')).join('\n');
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', 'applications.csv');
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url); // Clean up the object URL
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', 'applications.csv');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Error exporting CSV:', error);
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   /*const downloadPDF = async (id: string) => {

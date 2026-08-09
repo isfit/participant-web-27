@@ -35,6 +35,7 @@ interface IApplication extends Document {
     consentPersonalDetails: boolean;
     consentAttendance: boolean;
     consentMedia: string;
+    createdAt: Date;
 }
 
 const ApplicationSchema: Schema = new Schema({
