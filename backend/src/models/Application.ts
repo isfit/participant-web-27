@@ -75,6 +75,12 @@ const ApplicationSchema: Schema = new Schema({
     createdAt: { type: Date, default: Date.now },
 });
 
+ApplicationSchema.index({ createdAt: -1 });
+
+// Once existing duplicate documents (same fullName+email+phoneNumber) are
+// cleaned up, add a unique index on those fields here so submitApplication's
+// error.code === 11000 duplicate check actually takes effect.
+
 const Application = mongoose.model<IApplication>(
     "Application",
     ApplicationSchema

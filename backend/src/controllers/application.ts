@@ -166,39 +166,17 @@ const getApplications = async (
         const limitNum = Math.max(parseInt(limit as string, 10) || 100, 1);
         const skip = (pageNum - 1) * limitNum;
 
-        // Aggregation pipeline to group by fullName, email, and phoneNumber,
-        // then paginate the deduplicated results and count the total in the same pass
-        const [result] = await Application.aggregate([
-            { $match: matchStage },
-            // Drop `studentCertificate` (a raw file Buffer) before $group so its
-            // bytes aren't copied through $first: "$$ROOT" for every document
-            { $project: { studentCertificate: 0 } },
-            {
-                $group: {
-                    _id: {
-                        fullName: "$fullName",
-                        email: "$email",
-                        phoneNumber: "$phoneNumber",
-                    },
-                    doc: { $first: "$$ROOT" }, // Take the first document in each group
-                },
-            },
-            {
-                $replaceRoot: { newRoot: "$doc" }, // Replace root to include only the original document
-            },
-            { $sort: { createdAt: -1 } },
-            {
-                $facet: {
-                    applications: [{ $skip: skip }, { $limit: limitNum }],
-                    totalCount: [{ $count: "count" }],
-                },
-            },
+        const [applications, count] = await Promise.all([
+            Application.find(matchStage)
+                .select("-studentCertificate")
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limitNum)
+                .lean(),
+            Application.countDocuments(matchStage),
         ]);
 
-        res.status(200).json({
-            applications: result.applications,
-            count: result.totalCount[0]?.count ?? 0,
-        });
+        res.status(200).json({ applications, count });
     } catch (error) {
         next(error);
     }
