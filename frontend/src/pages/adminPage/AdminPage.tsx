@@ -124,12 +124,14 @@ const AdminPage: React.FC = () => {
     setExportError(undefined);
     try {
       const allApplications: IApplicationForm[] = [];
-      let currentPage = 1;
+      let afterId: string | undefined;
       let total = Infinity;
 
-      // Pull the full dataset through the same paginated endpoint the table
-      // already uses successfully, in bounded chunks, instead of one long
-      // request/cursor that can outlive the DB's session limit.
+      // Pull the full dataset through the same endpoint the table already
+      // uses successfully, in bounded chunks. Use an _id cursor (afterId)
+      // rather than page/skip - skip() gets slower the deeper the page is,
+      // since MongoDB has to walk over every skipped document, which timed
+      // out on later chunks of a 52k+ row export.
       while (allApplications.length < total) {
         const response = await axiosInstance.get(
           `${api_url}/api/application/applications`,
@@ -140,8 +142,8 @@ const AdminPage: React.FC = () => {
             params: {
               startDate,
               endDate,
-              page: currentPage,
               limit: EXPORT_CHUNK_SIZE,
+              afterId,
             },
           },
         );
@@ -149,7 +151,7 @@ const AdminPage: React.FC = () => {
         total = count;
         if (!chunk || chunk.length === 0) break;
         allApplications.push(...chunk);
-        currentPage += 1;
+        afterId = chunk[chunk.length - 1]._id;
       }
 
       const csvRows = [

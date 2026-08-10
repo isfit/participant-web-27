@@ -160,11 +160,27 @@ const getApplications = async (
     next: NextFunction
 ) => {
     try {
-        const { startDate, endDate, page, limit } = req.query;
+        const { startDate, endDate, page, limit, afterId } = req.query;
         const matchStage = buildDateMatchStage(startDate, endDate);
+        const limitNum = Math.max(parseInt(limit as string, 10) || 100, 1);
+
+        // Keyset pagination via _id: used for bulk export, where skip() on a
+        // deep page would force MongoDB to walk over every skipped document.
+        // Filtering by the already-indexed _id instead stays fast regardless
+        // of how far into the collection the chunk is.
+        if (afterId) {
+            const [applications, count] = await Promise.all([
+                Application.find({ ...matchStage, _id: { $lt: afterId as string } })
+                    .select("-studentCertificate")
+                    .sort({ _id: -1 })
+                    .limit(limitNum)
+                    .lean(),
+                Application.countDocuments(matchStage),
+            ]);
+            return res.status(200).json({ applications, count });
+        }
 
         const pageNum = Math.max(parseInt(page as string, 10) || 1, 1);
-        const limitNum = Math.max(parseInt(limit as string, 10) || 100, 1);
         const skip = (pageNum - 1) * limitNum;
 
         const [applications, count] = await Promise.all([
