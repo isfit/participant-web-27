@@ -13,6 +13,7 @@ import { generateResetLink } from '../../api/auth';
 
 const api_url: string = import.meta.env.VITE_API_URL;
 const PAGE_SIZE = 100;
+const EXPORT_CHUNK_SIZE = 5000;
 
 const AdminPage: React.FC = () => {
   const [applications, setApplications] = useState<IApplicationForm[]>([]);
@@ -24,6 +25,7 @@ const AdminPage: React.FC = () => {
   const [numOfApplciation, setNumOfApplication] = useState(0);
   const [page, setPage] = useState(1);
   const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | undefined>();
   const [resetEmail, setResetEmail] = useState('');
   const [resetLink, setResetLink] = useState<string | undefined>();
   const [resetError, setResetError] = useState<string | undefined>();
@@ -112,21 +114,126 @@ const AdminPage: React.FC = () => {
 
   const totalPages = Math.max(Math.ceil(numOfApplciation / PAGE_SIZE), 1);
 
+  const escapeCSV = (text: unknown) => {
+    if (text == null || text === '') return 'N/A';
+    return `"${String(text).replace(/"/g, '""')}"`;
+  };
+
   const exportToCSV = async () => {
     setIsExporting(true);
+    setExportError(undefined);
     try {
-      const response = await axiosInstance.get(
-        `${api_url}/api/application/applications/export`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          params: { startDate, endDate },
-          responseType: 'blob',
-        },
-      );
+      const allApplications: IApplicationForm[] = [];
+      let currentPage = 1;
+      let total = Infinity;
 
-      const url = URL.createObjectURL(response.data);
+      // Pull the full dataset through the same paginated endpoint the table
+      // already uses successfully, in bounded chunks, instead of one long
+      // request/cursor that can outlive the DB's session limit.
+      while (allApplications.length < total) {
+        const response = await axiosInstance.get(
+          `${api_url}/api/application/applications`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+            params: {
+              startDate,
+              endDate,
+              page: currentPage,
+              limit: EXPORT_CHUNK_SIZE,
+            },
+          },
+        );
+        const { applications: chunk, count } = response.data;
+        total = count;
+        if (!chunk || chunk.length === 0) break;
+        allApplications.push(...chunk);
+        currentPage += 1;
+      }
+
+      const csvRows = [
+        [
+          'Full Name',
+          'Email',
+          'Phone number',
+          'Date of Birth (DD/MM/YYYY)',
+          'Gender',
+          'Nationality',
+          'Continent',
+          'Country of Residence',
+          'Is Student',
+          'Study Field',
+          'University',
+          'Student Certificate',
+          'University Website',
+          'Heard of ISFiT via',
+          'Is English Speaker',
+          'Applying As',
+          'Theme Changing Winds Thoughts',
+          'Country Changing Winds',
+          'Contribution',
+          'Financial Support Reason',
+          'Full or partial funding',
+          'Dependents',
+          'Family Income',
+          'Can Participate',
+          'Traveling to Trondheim from',
+          'Other funding info',
+          'Consent Visa',
+          'Consent Flight',
+          'Consent Norwegian law',
+          'Consent Return',
+          'Consent Personal Details',
+          'Consent Attendance',
+          'Consent Media',
+          'Application Date (DD/MM/YYYY)',
+        ],
+        ...allApplications.map((app) => [
+          escapeCSV(app.fullName),
+          escapeCSV(app.email),
+          escapeCSV(app.phoneNumber),
+          app.dateOfBirth
+            ? new Date(app.dateOfBirth).toLocaleDateString('en-GB')
+            : 'N/A',
+          escapeCSV(app.gender),
+          escapeCSV(app.nationality),
+          escapeCSV(app.continent),
+          escapeCSV(app.residenceCountry),
+          app.isStudent ? 'Yes' : 'No',
+          escapeCSV(app.studyField),
+          escapeCSV(app.university),
+          escapeCSV(app.studentCertificateUrl),
+          escapeCSV(app.universityWebsite),
+          escapeCSV(app.how),
+          app.isEnglishSpeaker ? 'Yes' : 'No',
+          escapeCSV(app.applyingAs),
+          escapeCSV(app.themeCWThoughts),
+          escapeCSV(app.countryCW),
+          escapeCSV(app.contribution),
+          escapeCSV(app.financialSupportReason),
+          escapeCSV(app.fullOrPartialFunding),
+          app.dependents != null ? escapeCSV(app.dependents) : 'N/A',
+          escapeCSV(app.familyIncome),
+          escapeCSV(app.canParticipate),
+          escapeCSV(app.countryTravelingFrom),
+          escapeCSV(app.otherFundingInfo),
+          escapeCSV(app.consentVisa),
+          app.consentFlight ? 'Yes' : 'No',
+          app.consentNorwegianLaw ? 'Yes' : 'No',
+          app.consentReturn ? 'Yes' : 'No',
+          app.consentPersonalDetails ? 'Yes' : 'No',
+          app.consentAttendance ? 'Yes' : 'No',
+          escapeCSV(app.consentMedia),
+          app.createdAt
+            ? new Date(app.createdAt).toLocaleDateString('en-GB')
+            : 'N/A',
+        ]),
+      ];
+      const csvContent = csvRows.map((e) => e.join(',')).join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.setAttribute('href', url);
       link.setAttribute('download', 'applications.csv');
@@ -136,6 +243,7 @@ const AdminPage: React.FC = () => {
       URL.revokeObjectURL(url);
     } catch (error) {
       console.error('Error exporting CSV:', error);
+      setExportError('Failed to export CSV. Please try again.');
     } finally {
       setIsExporting(false);
     }
@@ -271,6 +379,7 @@ const AdminPage: React.FC = () => {
         <button onClick={exportToCSV} disabled={isExporting}>
           {isExporting ? 'Exporting...' : 'Export to CSV'}
         </button>
+        {exportError && <div style={{ color: 'red' }}>{exportError}</div>}
         <h2>Applicants - ({numOfApplciation})</h2>
         <div className={styles.tableContainer}>
           <table>

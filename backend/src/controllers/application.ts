@@ -183,99 +183,6 @@ const getApplications = async (
     }
 };
 
-const csvField = (value: unknown): string => {
-    if (value === null || value === undefined || value === "") return "N/A";
-    return `"${String(value).replace(/"/g, '""')}"`;
-};
-
-const csvDate = (value: unknown): string => {
-    if (!value) return "N/A";
-    const d = new Date(value as string);
-    const day = String(d.getDate()).padStart(2, "0");
-    const month = String(d.getMonth() + 1).padStart(2, "0");
-    return `${day}/${month}/${d.getFullYear()}`;
-};
-
-const CSV_HEADERS = [
-    "Full Name", "Email", "Phone number", "Date of Birth (DD/MM/YYYY)",
-    "Gender", "Nationality", "Continent", "Country of Residence", "Is Student",
-    "Study Field", "University", "Student Certificate", "University Website",
-    "Heard of ISFiT via", "Is English Speaker", "Applying As",
-    "Theme Changing Winds Thoughts", "Country Changing Winds", "Contribution",
-    "Financial Support Reason", "Full or partial funding", "Dependents",
-    "Family Income", "Can Participate", "Traveling to Trondheim from",
-    "Other funding info", "Consent Visa", "Consent Flight",
-    "Consent Norwegian law", "Consent Return", "Consent Personal Details",
-    "Consent Attendance", "Consent Media", "Application Date (DD/MM/YYYY)",
-];
-
-const exportApplicationsCSV = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-) => {
-    try {
-        const { startDate, endDate } = req.query;
-        const matchStage = buildDateMatchStage(startDate, endDate);
-
-        res.setHeader("Content-Type", "text/csv; charset=utf-8");
-        res.setHeader(
-            "Content-Disposition",
-            'attachment; filename="applications.csv"'
-        );
-        res.write(CSV_HEADERS.join(",") + "\n");
-
-        const cursor = Application.find(matchStage)
-            .select("-studentCertificate")
-            .sort({ createdAt: -1 })
-            .lean()
-            .cursor();
-
-        for await (const app of cursor) {
-            const row = [
-                csvField(app.fullName),
-                csvField(app.email),
-                csvField(app.phoneNumber),
-                csvDate(app.dateOfBirth),
-                csvField(app.gender),
-                csvField(app.nationality),
-                csvField(app.continent),
-                csvField(app.residenceCountry),
-                app.isStudent ? "Yes" : "No",
-                csvField(app.studyField),
-                csvField(app.university),
-                csvField(app.studentCertificateUrl),
-                csvField(app.universityWebsite),
-                csvField(app.how),
-                app.isEnglishSpeaker ? "Yes" : "No",
-                csvField(app.applyingAs),
-                csvField(app.themeCWThoughts),
-                csvField(app.countryCW),
-                csvField(app.contribution),
-                csvField(app.financialSupportReason),
-                csvField(app.fullOrPartialFunding),
-                app.dependents != null ? csvField(app.dependents) : "N/A",
-                csvField(app.familyIncome),
-                csvField(app.canParticipate),
-                csvField(app.countryTravelingFrom),
-                csvField(app.otherFundingInfo),
-                csvField(app.consentVisa),
-                app.consentFlight ? "Yes" : "No",
-                app.consentNorwegianLaw ? "Yes" : "No",
-                app.consentReturn ? "Yes" : "No",
-                app.consentPersonalDetails ? "Yes" : "No",
-                app.consentAttendance ? "Yes" : "No",
-                csvField(app.consentMedia),
-                csvDate(app.createdAt),
-            ];
-            res.write(row.join(",") + "\n");
-        }
-        res.end();
-    } catch (error) {
-        next(error);
-    }
-};
-
 const downloadCertificate = async (
     req: Request,
     res: Response,
@@ -302,4 +209,4 @@ const downloadCertificate = async (
     }
 };
 
-export { submitApplication, getApplications, exportApplicationsCSV, downloadCertificate };
+export { submitApplication, getApplications, downloadCertificate };

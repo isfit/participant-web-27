@@ -23,9 +23,9 @@ app.use(cookieParser());
 const uri: string = process.env.MONGODB_URI || "mongodb://localhost:27017";
 
 const options = {
-  socketTimeoutMS: 180000, // Increase socket timeout to 3 minutes (180000 ms)
-  connectTimeoutMS: 180000, // Increase connection timeout to 3 minutes (180000 ms)
-  serverSelectionTimeoutMS: 180000, // The timeout for server selection (3 minutes)
+  socketTimeoutMS: 45000, // Max time a socket can go without a response before failing
+  connectTimeoutMS: 15000, // Max time to establish a new connection before failing
+  serverSelectionTimeoutMS: 15000, // Max time to wait for a usable server before failing
   maxPoolSize: 50, // Increase pool size to handle more concurrent connections if needed
 };
 
